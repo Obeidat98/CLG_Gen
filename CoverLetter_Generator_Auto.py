@@ -4,10 +4,8 @@ from pathlib import Path
 import PySimpleGUI as sg  # Python GUI
 from docxtpl import DocxTemplate  # Used to write to the Template
 from docx2pdf import convert  # Used to convert from docx to pdf
-from bs4 import BeautifulSoup  # Used to find certain elements in the html webpage
-import requests  # Used to connect to the LinkedIn Website
-from googlesearch import search  # Used to google search the company
-import webbrowser  # Used to open the company website link
+from docx import Document
+from docx.shared import Inches
 
 #region CONFIGURATION
 
@@ -32,66 +30,6 @@ output_folder = config.get("OUTPUT_FOLDER", "")
 
 #endregion ---------------------------------------------------------------------------------------------------------
 
-#region GET LINKEDIN DATA
-
-# Function to scrape job details from a LinkedIn job URL
-def Get_LinkedIn_Job(job_url):
-    # Send a GET request to the job URL
-    response = requests.get(job_url)
-    while response.status_code != 200:
-        response = requests.get(job_url)
-        print("Trying to connect to website...")
-        if response.status_code == 200:
-            break
-
-    if response.status_code == 200:
-        print("Connection Established!\n")
-        soup = BeautifulSoup(response.text, 'html.parser')
-
-        job_title = soup.find('h1', class_='top-card-layout__title').text.strip()
-        company_name = soup.find('a', class_='topcard__org-name-link').text.strip()
-        company_fullcity = soup.find('span', class_='topcard__flavor--bullet').text.strip()
-        company_city = company_fullcity.split(',')[0]
-        hr_name = soup.find('h3', class_='base-main-card__title').text.strip()
-        job_id = job_url.split('/')[-2]
-
-        return {
-            "Job_Title": job_title,
-            "Company_Name": company_name,
-            "Company_City": company_city,
-            "HR_Name": hr_name,
-            "Job_ID": job_id
-        }
-
-    else:
-        print('Failed to retrieve job details from LinkedIn.')
-        return None
-
-#endregion ---------------------------------------------------------------------------------------------------------
-
-#region Get Google Search Results
-
-def search_company_info(company_name, company_city):
-    # Formulate the search query
-    search_query = f"{company_name} {company_city}"
-
-    # Perform Google search and get search results
-    search_results = search(search_query, num_results=5)
-
-    # Return search results as a list
-    return list(search_results)
-
-def open_google_search(company_name, company_city):
-    # Formulate the search query
-    search_query = f"{company_name} {company_city}"
-
-    # Generate the Google search URL
-    google_search_url = f"https://www.google.com/search?q={search_query}"
-
-    # Open the Google search results page in the default web browser
-    webbrowser.open(google_search_url)
-
-#endregion
 
 #region DOCUMENT
 
@@ -148,67 +86,69 @@ layout = [
             [sg.HorizontalSeparator()],
 
             [sg.Column([
-                # Personal Gender #
-                [sg.Text("Personal Gender:", tooltip="Select the gender of the recipient")],
-                # Personal #
-                [sg.Text("Personal Name:", tooltip="Enter the name of the recipient")],
-                # Company #
-                [sg.Text("Company Name:", tooltip="Enter the name of the company")],
-                # Address #
-                [sg.Text("Company City:", tooltip="Enter the city name")],
-                [sg.Text("Street Name:", tooltip="Enter the street name")],
-                [sg.Text("Company PLZ:", tooltip="Enter the postal code")],
-                # Job #
-                [sg.Text("Job Title Long:", tooltip="Enter the long job title")],
-                [sg.Text("Job Title Short:", tooltip="Enter the short job title")],
-                [sg.Text("Job ID:", tooltip="Enter the Job ID")],
-                [sg.Text("Job Skill_1:")],
-                [sg.Text("Job Skill_2:")]
+                
+                [sg.Text("Contract Start Date:", tooltip="Enter the Contract Start Date")],
+
+                [sg.Text("Client Company Name:", tooltip="Enter the name of the Company")],
+                [sg.Text("Client Company Country:", tooltip="Enter the Country of the company")],
+                [sg.Text("Client Company Registration Address:", tooltip="Enter the Company Registration Address")],
+                [sg.Text("Client Company Registration Number:", tooltip="Enter the Company Registration Number")],
+
+                [sg.Text("Client Representative Salutation:", tooltip="Enter the Representative Salutation")],
+                [sg.Text("Client Representative Name:", tooltip="Enter the Representative Name")],
+                [sg.Text("Client Representative Position:", tooltip="Enter the Representative Position")],
+
+                [sg.Text("QTES Signature Name:", tooltip="Enter the QTES Representative Name")],
+                [sg.Text("QTES Signature Date:", tooltip="Enter the Signature Date")],
+                [sg.Text("QTES Signature:", tooltip="Select the Signature")],
 
             ], element_justification='left', justification='left'),
 
                 sg.Column([
-                    # Personal Gender #
-                    [sg.Radio('Masculine', "GENDER", default=True, key="MALE", tooltip="Select if the recipient is male"),
-                     sg.Radio('Feminine', "GENDER", key="FEMALE", tooltip="Select if the recipient is female"),
-                     sg.Radio('Team', "GENDER", key="DIVERSE", tooltip="Select if the recipient's gender is diverse")],
-                    # Personal #
-                    [sg.Input(key="PERSONAL_NAME")],
-                    # Company #
-                    [sg.Input(key="COMPANY_NAME")],
-                    # Address #
-                    [sg.Input(key="COMPANY_CITY")],
-                    [sg.Input(key="STREET_NAME")],
-                    [sg.Input(key="COMPANY_PLZ")],
-                    # Job #
-                    [sg.Input(key="JOB_TITLE_LONG")],
-                    [sg.Input(key="JOB_TITLE_SHORT")],
-                    [sg.Input(key="JOB_ID")],
-                    [sg.Combo(skill_options, key="SKILL1", size=(43), readonly=True)],
-                    [sg.Combo(skill_options, key="SKILL2", size=(43), readonly=True)],
 
-                ], element_justification='center')],
+                    [sg.Input(key='Contract_Start_Date', size=(20, 1)), 
+                    sg.CalendarButton('Select Date', 
+                       close_when_date_chosen=True, 
+                       target='Contract_Start_Date', 
+                       format='%Y-%m-%d',  # Format to only include the date
+                       location=(0, 0))],
+
+                    [sg.Input(key="Client_Company_Name")],
+                    [sg.Input(key="Client_Company_Country", default_text="Jordan")],
+                    [sg.Input(key="Client_Company_Registration_Address")],
+                    [sg.Input(key="Client_Company_Registration_Number")],
+
+                    [sg.Radio('Mr.', "Salutation", default=True, key="MALE", tooltip="Select if the Client is male"),
+                     sg.Radio('Ms.', "Salutation", key="FEMALE", tooltip="Select if the Client is female")],
+                    [sg.Input(key="Client_Representative_Name")],
+                    [sg.Input(key="Client_Representative_Position")],
+
+                    [sg.Input(key="QTES_Signature_Name")],
+
+                    [sg.Input(key='QTES_Signature_Date', size=(20, 1)), 
+                    sg.CalendarButton('Select Date', 
+                       close_when_date_chosen=True, 
+                       target='QTES_Signature_Date', 
+                       format='%Y-%m-%d',  # Format to only include the date
+                       location=(0, 0))],
+
+                    [sg.Input(key='QTES_Signature', size=(20, 1)), 
+                    sg.FileBrowse('Select Signature', file_types=(("Image Files", "*.png;*.jpg;*.jpeg;*.gif"),))],  # Filters for image files
+                    
+
+                ], element_justification='left')],
 
             # Horizontal Separator
             [sg.HorizontalSeparator()],
             # Buttons #
-            [sg.Button("Generate Cover Letter (DOCX)", tooltip="Click to generate cover letter in DOCX format"), sg.Button("Generate Cover Letter (PDF)", tooltip="Click to generate cover letter in PDF format"), sg.Button("Clear Form", tooltip="Click to clear the form"), sg.Exit()],
-        ], element_justification='left'),
-        sg.VSeperator(),
-        sg.Column([
-            # LinkedIn Link
-            [sg.Text("LinkedIn Job URL:"), sg.Input(key="JOB_URL")],
-            [sg.Button("Extract LinkedIn Job Data")],
-            # Horizontal Separator
-            [sg.HorizontalSeparator()],
-            # Search Company Online
-            [sg.Button('Search Company'), sg.Button('Search Company (Google View)')],
-            [sg.Listbox(values=[], size=(60, 10), key='search_results', enable_events=True)]
-        ], vertical_alignment="top")
+            [sg.Button("Generate Contract (DOCX)", tooltip="Click to generate Contract in DOCX format"), 
+             sg.Button("Generate Contract (PDF)", tooltip="Click to generate Contract in PDF format"), 
+             sg.Button("Clear Form", tooltip="Click to clear the form"), sg.Exit()],
+        ], element_justification='left')
     ]
 ]
 
-window = sg.Window("Cover Letter Generator", layout, element_justification="right", resizable=False, progress_bar_color="green")
+window = sg.Window("ePIL Contract Generator", layout, element_justification="right", resizable=False, progress_bar_color="green")
 
 #endregion ---------------------------------------------------------------------------------------------------------
 
@@ -220,47 +160,33 @@ while True:
         break
 
     # Check which document type is requested
-    if event == "Generate Cover Letter (DOCX)":
+    if event == "Generate Contract (DOCX)":
         generate_docx = True
-    elif event == "Generate Cover Letter (PDF)":
+    elif event == "Generate Contract (PDF)":
         generate_docx = False
     else:
         generate_docx = None
 
     # Perform all the mutual actions to the DOCX & PDF Generation
     if generate_docx is not None:
-        #region DATA PREPARATION
-        # Date #
-        values["TODAY_DATE"] = datetime.datetime.today().strftime("%d-%m-%Y")
-
-        # Gender #
-        if values['MALE']:
-            values["PRONOUN"] = "Herr "
-            values["GREETING"] = "Sehr geehrter"
-        elif values['FEMALE']:
-            values["PRONOUN"] = "Frau "
-            values["GREETING"] = "Sehr geehrte"
-        elif values['DIVERSE']:
-            values["PRONOUN"] = ""
-            values["GREETING"] = "Sehr geehrte"
-
-        # Personal Name #
-        personal_name_parts = values["PERSONAL_NAME"].split()
-        if len(personal_name_parts) > 0:
-            if (values['DIVERSE']):
-                values["LAST_NAME"] = values["PERSONAL_NAME"]
-            else:
-                values["LAST_NAME"] = personal_name_parts[-1]
-
-        # Date #
-        values["TODAY_DATE_SHORT"] = datetime.datetime.today().strftime("%d.%m.%y")
-        #endregion
-
-        #region GENERATE COVER LETTER
+        
+        #region GENERATE Contract
         if doc is not None and output_folder:
             # Render the template
             doc.render(values)
-            output_path = Path(output_folder) / f"{values['COMPANY_NAME']}_{values['JOB_ID']}_Obeidat"
+    
+            # Loop through paragraphs and replace placeholder with image
+            for paragraph in doc.paragraphs:
+                print("Entered For Loop")
+                if '{{QTES_Signature}}' in paragraph.text:
+                    # Replace the placeholder text with an image
+                    paragraph.text = paragraph.text.replace('{{QTES_Signature}}', '')  # Remove the placeholder
+                    print("Removed Placeholder")
+                    run = paragraph.add_run()  # Add a new run to insert the image
+                    run.add_picture(values['QTES_Signature'], width=Inches(2))  # Set the image width (customize as needed)
+                    print("Added Picture")
+
+            output_path = Path(output_folder) / f"ePIL_Contract_{values['Client_Company_Name']}_{values['Contract_Start_Date']}"
             # Check which file type is requested to be generated
             if generate_docx:
                 output_path = output_path.with_suffix(".docx")
@@ -287,21 +213,20 @@ while True:
 
     #region CLEAR FORM
     elif event == "Clear Form":
-        window["COMPANY_NAME"].update('')
-        window["PERSONAL_NAME"].update('')
-        window["STREET_NAME"].update('')
-        window["COMPANY_PLZ"].update('')
-        window["COMPANY_CITY"].update('')
-        window["JOB_TITLE_LONG"].update('')
-        window["JOB_TITLE_SHORT"].update('')
-        window["JOB_ID"].update('')
-        window["SKILL1"].update('')
-        window["SKILL2"].update('')
+        window["Contract_Start_Date"].update('')
+        window["Client_Company_Name"].update('')
+        window["Client_Company_Country"].update('')
+        window["Client_Company_Registration_Address"].update('')
+        window["Client_Company_Registration_Number"].update('')
+        window["Salutation"].update('')
+        window["Client_Representative_Name"].update('')
+        window["Client_Representative_Position"].update('')
+        window["QTES_Signature_Name"].update('')
+        window["QTES_Signature_Date"].update('')
+        window['QTES_Signature'].update('')
         window['MALE'].update(True)
         window['FEMALE'].update(False)
-        window['DIVERSE'].update(False)
-        window["JOB_URL"].update('')
-        window['search_results'].update(values=[])
+        
     #endregion
 
     #region ONCHANGE_PATH
@@ -324,41 +249,6 @@ while True:
         output_folder = values["OUTPUT_FOLDER"]
     #endregion
 
-    #region GET_LINKEDIN_DATA
-    elif event == "Extract LinkedIn Job Data":
-        job_url = values["JOB_URL"]
-        if job_url:
-            job_details = Get_LinkedIn_Job(job_url)
-            if job_details:
-                window["COMPANY_NAME"].update(job_details["Company_Name"])
-                window["COMPANY_CITY"].update(job_details["Company_City"])
-                window["JOB_TITLE_LONG"].update(job_details["Job_Title"])
-                window["PERSONAL_NAME"].update(job_details["HR_Name"])
-                window["JOB_ID"].update(job_details["Job_ID"])
-            else:
-                sg.popup_error("Failed to extract job details from LinkedIn.")
-        else:
-            sg.popup_error("Please enter a LinkedIn job URL.")
-    #endregion
-
-    #region Search Company via Google
-    elif event == 'Search Company':
-        job_details = {
-            "Company_Name": values["COMPANY_NAME"],
-            "Company_City": values["COMPANY_CITY"]
-        }
-        search_results = search_company_info(job_details["Company_Name"], job_details["Company_City"])
-        window['search_results'].update(values=search_results)
-    elif event == 'Search Company (Google View)':
-        job_details = {
-            "Company_Name": values["COMPANY_NAME"],
-            "Company_City": values["COMPANY_CITY"]
-        }
-        open_google_search(job_details["Company_Name"], job_details["Company_City"])
-    elif event == 'search_results':
-        selected_item = values['search_results'][0]
-        webbrowser.open(selected_item)
-    #endregion
 
 #endregion ---------------------------------------------------------------------------------------------------------
 
